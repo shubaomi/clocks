@@ -16,6 +16,16 @@ command -v npm >/dev/null 2>&1 || {
   exit 1
 }
 
+# Only the canonical production tree may register or retire builds.
+release_ticket=
+if [[ "$PROD_DIR" == "/data/prod"/clocks ]]; then
+  release_guard="$PROJECT_DIR/ops/release_guard.py"
+  exec 7<"$(dirname "$release_guard")"
+  flock -n 7 || { echo "Deployment guard busy" >&2; exit 1; }
+  release_ticket="$(python3 -I "$release_guard" begin main)" || exit 1
+  [[ -n "$release_ticket" ]] || exit 1
+fi
+
 echo "[1/3] Building static site"
 cd "$PROJECT_DIR"
 npm ci
@@ -109,6 +119,14 @@ retention_accept() {
 retention_prepare
 cp -a "$SOURCE_DIR/." "$PROD_DIR/"
 
-if cmp -s "$SOURCE_DIR/index.html" "$PROD_DIR/index.html"; then retention_accept; fi
+if cmp -s "$SOURCE_DIR/index.html" "$PROD_DIR/index.html"; then
+  if [[ -n "$release_ticket" ]]; then
+    python3 -I "$release_guard" finish "$release_ticket" "$PROD_DIR" || exit $?
+  fi
+  retention_accept
+else
+  echo "Installed HTML mismatch" >&2
+  exit 1
+fi
 echo "Deployment complete: $PROD_DIR"
 echo "Nginx was not modified, tested, restarted, or reloaded."
