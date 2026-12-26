@@ -31,8 +31,9 @@ export function drawFromBag(items, state = {}, random = Math.random) {
   };
 }
 
-export function readFeaturedState(storage = globalThis.localStorage) {
+export function readFeaturedState(storage) {
   try {
+    if (storage === undefined) storage = globalThis.localStorage;
     const parsed = JSON.parse(storage.getItem(STORAGE_KEY) || "{}");
     return parsed && typeof parsed === "object" ? parsed : {};
   } catch {
@@ -40,8 +41,9 @@ export function readFeaturedState(storage = globalThis.localStorage) {
   }
 }
 
-export function writeFeaturedState(state, storage = globalThis.localStorage) {
+export function writeFeaturedState(state, storage) {
   try {
+    if (storage === undefined) storage = globalThis.localStorage;
     storage.setItem(STORAGE_KEY, JSON.stringify(state));
     return true;
   } catch {
@@ -50,7 +52,7 @@ export function writeFeaturedState(state, storage = globalThis.localStorage) {
 }
 
 export function pickFeaturedClock(items, options = {}) {
-  const { random = Math.random, storage = globalThis.localStorage } = options;
+  const { random = Math.random, storage } = options;
   const result = drawFromBag(items, readFeaturedState(storage), random);
   writeFeaturedState(result.state, storage);
   return result.slug;

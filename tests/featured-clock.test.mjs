@@ -1,6 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createBag, drawFromBag } from "../src/lib/featured-clock.js";
+import { createBag, drawFromBag, pickFeaturedClock, readFeaturedState, writeFeaturedState } from "../src/lib/featured-clock.js";
+
+test("the gallery still draws a clock when the storage getter is blocked", () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get() { throw new DOMException("Blocked", "SecurityError"); },
+  });
+  try {
+    assert.deepEqual(readFeaturedState(), {});
+    assert.equal(writeFeaturedState({}), false);
+    assert.equal(pickFeaturedClock(["sundial"]), "sundial");
+  } finally {
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else delete globalThis.localStorage;
+  }
+});
 
 function sequenceRandom(values) {
   let index = 0;
